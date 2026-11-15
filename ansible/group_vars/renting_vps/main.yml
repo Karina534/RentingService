@@ -1,0 +1,5 @@
+renting_deploy_path: /opt/renting-service
+renting_deploy_user: "{{ ansible_user }}"
+
+renting_git_repository: https://github.com/Karina534/RentingService
+renting_git_branch: server

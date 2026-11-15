@@ -1,0 +1,126 @@
+---
+- name: Подготовить VPS с Ubuntu и запустить RentingService
+  hosts: renting_vps # Имя группы серверов в inventory.ini.
+  become: true # Выполнять задачи с правами администратора через sudo.
+  gather_facts: true # Собрать сведения об ОС, версии Ubuntu и архитектуре процессора.
+
+  vars_files:
+    - group_vars/renting_vps/vault.yml
+
+  tasks:
+    - name: Проверить, что VPS подходит и настройки развертывания заполнены
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == "Ubuntu"
+          - renting_git_repository is defined
+          - vault_postgres_password is defined
+          - vault_jwt_secret is defined
+          - vault_jwt_secret | length >= 32
+          - vault_internal_service_token is defined
+        fail_msg: >-
+          Укажите VPS с Ubuntu, настоящий URL Git-репозитория и реальные секреты
+          в inventory и файле Ansible Vault.
+
+    - name: Обновить список пакетов Ubuntu
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Установить пакеты, необходимые для управления приложением
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - git
+        state: present
+
+    - name: Установить Docker и Compose из репозиториев Ubuntu
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - docker-compose-v2
+        state: present
+        update_cache: true
+
+    - name: Запустить Docker и включить его автозапуск
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Убедиться, что группа docker существует
+      ansible.builtin.group:
+        name: docker
+        state: present
+
+    - name: Разрешить учетной записи развертывания выполнять команды Docker
+      ansible.builtin.user:
+        name: "{{ renting_deploy_user }}"
+        groups: docker
+        append: true
+
+    - name: Переподключиться, чтобы применились новые права пользователя в группе docker
+      ansible.builtin.meta: reset_connection
+
+    - name: Создать каталог приложения
+      ansible.builtin.file:
+        path: "{{ renting_deploy_path }}"
+        state: directory
+        owner: "{{ renting_deploy_user }}"
+        group: "{{ renting_deploy_user }}"
+        mode: "0755"
+
+    - name: Клонировать или обновить исходный код до выбранной ветки
+      become_user: "{{ renting_deploy_user }}"
+      ansible.builtin.git:
+        repo: "{{ renting_git_repository }}"
+        dest: "{{ renting_deploy_path }}"
+        version: "{{ renting_git_branch }}"
+        update: true
+        accept_hostkey: false
+
+    - name: Записать защищенный файл окружения для Compose
+      ansible.builtin.template:
+        src: templates/renting.env.j2
+        dest: "{{ renting_deploy_path }}/.env"
+        owner: "{{ renting_deploy_user }}"
+        group: "{{ renting_deploy_user }}"
+        mode: "0600"
+
+    - name: Собрать образы и запустить все сервисы Compose
+      become_user: "{{ renting_deploy_user }}"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - up
+          - --detach
+          - --build
+        chdir: "{{ renting_deploy_path }}"
+      register: compose_up
+      changed_when: true
+
+    - name: Перезапустить Nginx, чтобы он перечитал смонтированную конфигурацию
+      become_user: "{{ renting_deploy_user }}"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - restart
+          - nginx
+        chdir: "{{ renting_deploy_path }}"
+      changed_when: true
+
+    - name: Получить текущее состояние сервисов Compose
+      become_user: "{{ renting_deploy_user }}"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - ps
+        chdir: "{{ renting_deploy_path }}"
+      register: compose_ps
+      changed_when: false
+
+    - name: Вывести состояние сервисов Compose
+      ansible.builtin.debug:
+        var: compose_ps.stdout_lines

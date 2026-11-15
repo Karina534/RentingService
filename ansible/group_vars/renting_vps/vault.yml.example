@@ -1,0 +1,6 @@
+# Copy to vault.yml, replace every placeholder, then encrypt with ansible-vault.
+vault_postgres_db: renting_service
+vault_postgres_user: postgres
+vault_postgres_password: REPLACE_WITH_RANDOM_HEX_PASSWORD
+vault_jwt_secret: REPLACE_WITH_RANDOM_SECRET_AT_LEAST_32_CHARACTERS
+vault_internal_service_token: REPLACE_WITH_A_DIFFERENT_RANDOM_SECRET
