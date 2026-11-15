@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: renting-db-migrator
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/renting_service}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  main:
+    web-application-type: none

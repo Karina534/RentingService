@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: renting-notification-service
+  main:
+    web-application-type: none
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/renting_service}
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:postgres}
+  flyway:
+    enabled: false
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: notification-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    properties:
+      mail:
+        smtp:
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
+notifications:
+  kafka:
+    topic: ${EMAIL_NOTIFICATIONS_TOPIC:email-notifications}
+
+services:
+  user-base-url: ${SERVICES_USER_BASE_URL:http://localhost:8085}
+
+app:
+  internal-service-token: ${INTERNAL_SERVICE_TOKEN:}
+  mail:
+    from-address: ${MAIL_FROM:renting-service@localhost}
+
+logging:
+  level:
+    org.renting.notification: INFO

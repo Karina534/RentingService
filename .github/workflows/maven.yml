@@ -1,0 +1,23 @@
+name: Maven reactor
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Verify reactor
+        run: ./mvnw -B verify
+      - name: Build service images
+        run: |
+          for module in renting-db-migrator renting-listing-service renting-booking-service renting-notification-service renting-communication-service renting-user-service; do
+            docker build --build-arg MODULE="$module" --tag "renting/$module:${GITHUB_SHA}" .
+          done
