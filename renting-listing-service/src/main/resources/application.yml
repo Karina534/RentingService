@@ -21,7 +21,17 @@ management:
   endpoint:
     health:
       show-details: never
+sentry:
+  dsn: ${SENTRY_DSN:}
+  environment: ${SENTRY_ENVIRONMENT:development}
+  release: ${SENTRY_RELEASE:renting-service@0.1.0-SNAPSHOT}
+  data-collection:
+    user-info: false
+  traces-sample-rate: 0
+  tags:
+    service: listing-service
 app:
+  sentry-test-endpoint-enabled: ${SENTRY_TEST_ENDPOINT_ENABLED:false}
   jwt:
     secret: ${JWT_SECRET}
     access-ttl: PT15M

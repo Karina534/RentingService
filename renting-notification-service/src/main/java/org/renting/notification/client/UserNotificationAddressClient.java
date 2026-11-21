@@ -3,6 +3,7 @@ package org.renting.notification.client;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 import org.renting.notification.service.NonRetryableNotificationException;
+import org.renting.common.util.DownstreamSentryReporter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -42,6 +43,8 @@ public class UserNotificationAddressClient {
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                DownstreamSentryReporter.reportIfRelevant("user-service", response.statusCode(),
+                        new IllegalStateException("user-service returned HTTP " + response.statusCode()));
                 if (response.statusCode() == 404) {
                     throw new NonRetryableNotificationException(
                             "User-service rejected notification address lookup with HTTP " + response.statusCode());

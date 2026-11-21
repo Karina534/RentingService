@@ -99,6 +99,9 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_PATHS_PROVISIONING: /etc/grafana/provisioning
+      GF_INSTALL_PLUGINS: grafana-sentry-datasource 2.2.10
+      SENTRY_ORG_SLUG: ${SENTRY_ORG_SLUG:-}
+      SENTRY_GRAFANA_AUTH_TOKEN: ${SENTRY_GRAFANA_AUTH_TOKEN:-}
     ports:
       - '127.0.0.1:3000:3000'
     volumes:

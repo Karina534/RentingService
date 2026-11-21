@@ -3,6 +3,7 @@ package org.renting.user.service;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.renting.common.exception.ApiException;
+import org.renting.common.util.DownstreamSentryReporter;
 import org.renting.user.dto.user.UserMeResponse;
 import org.renting.user.dto.user.UserProfileResponse;
 import org.springframework.beans.factory.annotation.Value;
@@ -11,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -54,6 +56,10 @@ public class UserProfileService {
                     .retrieve().body(List.class);
             return response == null ? List.of() : response;
         } catch (RestClientException exception) {
+            if (exception instanceof RestClientResponseException responseException) {
+                DownstreamSentryReporter.reportIfRelevant(serviceName,
+                        responseException.getStatusCode().value(), responseException);
+            }
             throw new ApiException("PROFILE_DEPENDENCY_FAILURE",
                     "Could not load profile data from " + serviceName, HttpStatus.BAD_GATEWAY);
         }

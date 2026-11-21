@@ -3,6 +3,8 @@ package org.renting.booking.client;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.renting.common.exception.NotFoundException;
+import org.renting.common.exception.ReportedDownstreamException;
+import org.renting.common.util.DownstreamSentryReporter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
@@ -24,6 +26,9 @@ public class ListingClient {
                     .headers(this::copyAuthorization).retrieve().body(ListingSnapshot.class);
         } catch (RestClientResponseException e) {
             if (e.getStatusCode().value() == 404) throw new NotFoundException("Listing not found");
+            if (DownstreamSentryReporter.reportIfRelevant("listing-service", e.getStatusCode().value(), e)) {
+                throw new ReportedDownstreamException("listing-service", e.getStatusCode().value(), e);
+            }
             throw e;
         }
     }
