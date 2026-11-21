@@ -18,6 +18,14 @@ spring:
     enabled: false
 server:
   port: ${SERVER_PORT:8083}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
 app:
   jwt:
     secret: ${JWT_SECRET}

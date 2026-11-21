@@ -21,6 +21,14 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
 server:
   port: ${SERVER_PORT:8085}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
 app:
   jwt:
     secret: ${JWT_SECRET}

@@ -1,4 +1,115 @@
+x-bounded-logging: &bounded-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
 services:
+  prometheus:
+    image: prom/prometheus:v3.15.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - node-exporter
+      - cadvisor
+    restart: unless-stopped
+    networks: [default, observability]
+    logging: *bounded-logging
+
+  node-exporter:
+    image: prom/node-exporter:v1.12.1
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/rootfs
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
+    pid: host
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    restart: unless-stopped
+    networks: [default, observability]
+    logging: *bounded-logging
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:0.55.1
+    command:
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.service
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+    restart: unless-stopped
+    networks: [default, observability]
+    logging: *bounded-logging
+
+  loki:
+    image: grafana/loki:3.7.8
+    command: [-config.file=/etc/loki/local-config.yaml]
+    volumes:
+      - ./monitoring/loki/loki.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    restart: unless-stopped
+    networks: [default, observability]
+    logging: *bounded-logging
+
+  docker-socket-proxy:
+    image: ghcr.io/tecnativa/docker-socket-proxy:v0.5.0
+    environment:
+      CONTAINERS: "1"
+      EVENTS: "1"
+      NETWORKS: "1"
+      PING: "1"
+      VERSION: "1"
+      POST: "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+    networks: [docker-api]
+    logging: *bounded-logging
+
+  alloy:
+    image: grafana/alloy:v1.21.3
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy_data:/var/lib/alloy/data
+    depends_on: [loki, docker-socket-proxy]
+    restart: unless-stopped
+    networks: [observability, docker-api]
+    logging: *bounded-logging
+
+  grafana:
+    image: grafana/grafana:13.3.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_PATHS_PROVISIONING: /etc/grafana/provisioning
+    ports:
+      - '127.0.0.1:3000:3000'
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus, loki]
+    restart: unless-stopped
+    networks: [default, observability]
+    logging: *bounded-logging
+
   postgres:
     image: postgis/postgis:16-3.4
     environment:
@@ -16,6 +127,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+    logging: *bounded-logging
 
   kafka:
     image: apache/kafka:3.8.0
@@ -39,12 +151,14 @@ services:
     ports:
       - '127.0.0.1:9092:29092'
     restart: unless-stopped
+    logging: *bounded-logging
 
   mailhog:
     image: mailhog/mailhog:v1.0.1
     ports:
       - '127.0.0.1:8025:8025'
     restart: unless-stopped
+    logging: *bounded-logging
 
   migrator:
     build:
@@ -60,6 +174,7 @@ services:
       postgres:
         condition: service_healthy
     restart: "no"
+    logging: *bounded-logging
 
   listing-service:
     build:
@@ -75,6 +190,7 @@ services:
       migrator:
         condition: service_completed_successfully
     restart: unless-stopped
+    logging: *bounded-logging
 
   booking-service:
     build:
@@ -93,6 +209,7 @@ services:
       migrator:
         condition: service_completed_successfully
     restart: unless-stopped
+    logging: *bounded-logging
 
   communication-service:
     build:
@@ -109,6 +226,7 @@ services:
       migrator:
         condition: service_completed_successfully
     restart: unless-stopped
+    logging: *bounded-logging
 
   user-service:
     build:
@@ -136,6 +254,7 @@ services:
       communication-service:
         condition: service_started
     restart: unless-stopped
+    logging: *bounded-logging
 
   notification-service:
     build:
@@ -144,6 +263,7 @@ services:
       args:
         MODULE: renting-notification-service
     environment:
+      SERVER_PORT: 8086
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       EMAIL_NOTIFICATIONS_TOPIC: email-notifications
@@ -163,6 +283,7 @@ services:
       user-service:
         condition: service_started
     restart: unless-stopped
+    logging: *bounded-logging
 
   nginx:
     image: nginx:alpine
@@ -181,7 +302,18 @@ services:
       - '127.0.0.1:8083:8083'
       - '127.0.0.1:8084:8084'
     restart: unless-stopped
+    logging: *bounded-logging
 
 volumes:
   postgres_data:
   kafka_data:
+  prometheus_data:
+  loki_data:
+  alloy_data:
+  grafana_data:
+
+networks:
+  observability:
+    internal: true
+  docker-api:
+    internal: true
