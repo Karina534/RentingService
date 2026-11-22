@@ -67,8 +67,8 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "min(up{job=\"spring-apps\"})",
-                        "legendFormat": "Сбор метрик"
+                        "expr": "min(probe_success{job=\"spring-health\"})",
+                        "legendFormat": "Healthcheck"
                       },
                       "version": "v0"
                     },
@@ -80,10 +80,10 @@
               "transformations": []
             }
           },
-          "description": "Зелёный статус означает, что Prometheus успешно получает метрики от всех пяти Spring-приложений.",
+          "description": "Зелёный статус означает, что HTTP health endpoint всех пяти Spring-приложений возвращает код 200.",
           "id": 1,
           "links": [],
-          "title": "Сбор метрик приложений",
+          "title": "Healthcheck приложений",
           "vizConfig": {
             "group": "stat",
             "kind": "VizConfig",
@@ -163,7 +163,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "up{job=\"spring-apps\"}",
+                        "expr": "probe_success{job=\"spring-health\"}",
                         "legendFormat": "{{service}}"
                       },
                       "version": "v0"
@@ -179,7 +179,7 @@
           "description": "",
           "id": 2,
           "links": [],
-          "title": "Доступность сервисов",
+          "title": "Healthcheck по сервисам",
           "vizConfig": {
             "group": "stat",
             "kind": "VizConfig",

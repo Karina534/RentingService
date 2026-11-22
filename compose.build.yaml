@@ -1,0 +1,54 @@
+services:
+  migrator:
+    image: renting-service/renting-db-migrator:${RENTING_IMAGE_TAG:?Set RENTING_IMAGE_TAG}
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: renting-db-migrator
+
+  listing-service:
+    image: renting-service/renting-listing-service:${RENTING_IMAGE_TAG:?Set RENTING_IMAGE_TAG}
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: renting-listing-service
+
+  booking-service:
+    image: renting-service/renting-booking-service:${RENTING_IMAGE_TAG:?Set RENTING_IMAGE_TAG}
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: renting-booking-service
+
+  communication-service:
+    image: renting-service/renting-communication-service:${RENTING_IMAGE_TAG:?Set RENTING_IMAGE_TAG}
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: renting-communication-service
+
+  user-service:
+    image: renting-service/renting-user-service:${RENTING_IMAGE_TAG:?Set RENTING_IMAGE_TAG}
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: renting-user-service
+
+  notification-service:
+    image: renting-service/renting-notification-service:${RENTING_IMAGE_TAG:?Set RENTING_IMAGE_TAG}
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: renting-notification-service

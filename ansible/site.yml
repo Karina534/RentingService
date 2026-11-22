@@ -1,41 +1,123 @@
 ---
-- name: Подготовить VPS с Ubuntu и запустить RentingService
-  hosts: renting_vps # Имя группы серверов в inventory.ini.
-  become: true # Выполнять задачи с правами администратора через sudo.
-  gather_facts: true # Собрать сведения об ОС, версии Ubuntu и архитектуре процессора.
-
+- name: Собрать образы сервисов на локальной машине
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    renting_artifact_dir: /tmp/renting-service-deploy
   vars_files:
     - group_vars/renting_vps/vault.yml
 
   tasks:
-    - name: Проверить, что VPS подходит и настройки развертывания заполнены
+    - name: Проверить наличие секретов до начала локальной сборки
       ansible.builtin.assert:
         that:
-          - ansible_distribution == "Ubuntu"
-          - renting_git_repository is defined
+          - vault_postgres_db is defined
+          - vault_postgres_user is defined
           - vault_postgres_password is defined
           - vault_jwt_secret is defined
           - vault_jwt_secret | length >= 32
           - vault_internal_service_token is defined
+          - vault_grafana_admin_password is defined
+          - vault_grafana_admin_password | length > 0
         fail_msg: >-
-          Укажите VPS с Ubuntu, настоящий URL Git-репозитория и реальные секреты
-          в inventory и файле Ansible Vault.
+          Заполните секреты PostgreSQL, JWT, внутренних вызовов и Grafana
+          в ansible/group_vars/renting_vps/vault.yml.
+
+    - name: Получить идентификатор текущего Git-коммита
+      ansible.builtin.command:
+        argv:
+          - git
+          - rev-parse
+          - --short=12
+          - HEAD
+      args:
+        chdir: "{{ playbook_dir }}/.."
+      register: renting_git_commit
+      changed_when: false
+
+    - name: Подготовить тег образов и путь к архиву
+      ansible.builtin.set_fact:
+        renting_image_tag: "{{ renting_git_commit.stdout }}-{{ now(utc=true, fmt='%Y%m%d%H%M%S') }}"
+
+    - name: Подготовить путь к архиву образов
+      ansible.builtin.set_fact:
+        renting_image_archive: "{{ renting_artifact_dir }}/renting-service-{{ renting_image_tag }}.tar"
+
+    - name: Создать временный каталог артефактов на ноутбуке
+      ansible.builtin.file:
+        path: "{{ renting_artifact_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: Собрать образы под VPS
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -f
+          - compose.build.yaml
+          - build
+      args:
+        chdir: "{{ playbook_dir }}/.."
+      environment:
+        RENTING_IMAGE_TAG: "{{ renting_image_tag }}"
+      changed_when: true
+
+    - name: Сохранить образы сервисов в архив
+      ansible.builtin.command:
+        argv:
+          - docker
+          - save
+          - --output
+          - "{{ renting_image_archive }}"
+          - "renting-service/renting-db-migrator:{{ renting_image_tag }}"
+          - "renting-service/renting-listing-service:{{ renting_image_tag }}"
+          - "renting-service/renting-booking-service:{{ renting_image_tag }}"
+          - "renting-service/renting-communication-service:{{ renting_image_tag }}"
+          - "renting-service/renting-user-service:{{ renting_image_tag }}"
+          - "renting-service/renting-notification-service:{{ renting_image_tag }}"
+      changed_when: true
+
+- name: Подготовить VPS и запустить RentingService
+  hosts: renting_vps
+  become: false
+  gather_facts: true
+  vars_files:
+    - group_vars/renting_vps/vault.yml
+
+  vars:
+    renting_image_tag: "{{ hostvars['localhost'].renting_image_tag }}"
+    renting_image_archive: "{{ hostvars['localhost'].renting_image_archive }}"
+
+  tasks:
+    - name: Проверить ОС, архитектуру и секреты развертывания
+      ansible.builtin.assert:
+        that:
+          - ansible_user | default('') == "root"
+          - ansible_distribution == "Ubuntu"
+          - ansible_architecture == "x86_64"
+          - vault_postgres_db is defined
+          - vault_postgres_user is defined
+          - vault_postgres_password is defined
+          - vault_jwt_secret is defined
+          - vault_jwt_secret | length >= 32
+          - vault_internal_service_token is defined
+          - vault_grafana_admin_password is defined
+          - vault_grafana_admin_password | length > 0
+        fail_msg: >-
+          Подключайтесь к VPS как root. Требуется Ubuntu x86_64 и заполненные
+          секреты PostgreSQL, JWT, внутренних вызовов и Grafana в Ansible Vault.
 
     - name: Обновить список пакетов Ubuntu
       ansible.builtin.apt:
         update_cache: true
         cache_valid_time: 3600
 
-    - name: Установить пакеты, необходимые для управления приложением
+    - name: Установить Docker и Compose
       ansible.builtin.apt:
         name:
           - ca-certificates
-          - git
-        state: present
-
-    - name: Установить Docker и Compose из репозиториев Ubuntu
-      ansible.builtin.apt:
-        name:
           - docker.io
           - docker-compose-v2
         state: present
@@ -47,20 +129,6 @@
         state: started
         enabled: true
 
-    - name: Убедиться, что группа docker существует
-      ansible.builtin.group:
-        name: docker
-        state: present
-
-    - name: Разрешить учетной записи развертывания выполнять команды Docker
-      ansible.builtin.user:
-        name: "{{ renting_deploy_user }}"
-        groups: docker
-        append: true
-
-    - name: Переподключиться, чтобы применились новые права пользователя в группе docker
-      ansible.builtin.meta: reset_connection
-
     - name: Создать каталог приложения
       ansible.builtin.file:
         path: "{{ renting_deploy_path }}"
@@ -69,16 +137,45 @@
         group: "{{ renting_deploy_user }}"
         mode: "0755"
 
-    - name: Клонировать или обновить исходный код до выбранной ветки
-      become_user: "{{ renting_deploy_user }}"
-      ansible.builtin.git:
-        repo: "{{ renting_git_repository }}"
-        dest: "{{ renting_deploy_path }}"
-        version: "{{ renting_git_branch }}"
-        update: true
-        accept_hostkey: false
+    - name: Передать Compose-конфигурацию на VPS
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../compose.yaml"
+        dest: "{{ renting_deploy_path }}/compose.yaml"
+        owner: "{{ renting_deploy_user }}"
+        group: "{{ renting_deploy_user }}"
+        mode: "0644"
 
-    - name: Записать защищенный файл окружения для Compose
+    - name: Передать конфигурации Nginx и мониторинга на VPS
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../{{ item.source }}/"
+        dest: "{{ renting_deploy_path }}/{{ item.destination }}/"
+        owner: "{{ renting_deploy_user }}"
+        group: "{{ renting_deploy_user }}"
+      loop:
+        - { source: "docker/nginx", destination: "docker/nginx" }
+        - { source: "monitoring", destination: "monitoring" }
+
+    - name: Удалить исходники, оставшиеся от прежнего Git-развертывания
+      ansible.builtin.file:
+        path: "{{ renting_deploy_path }}/{{ item }}"
+        state: absent
+      loop:
+        - .git
+        - .mvn
+        - src
+        - Dockerfile
+        - pom.xml
+        - mvnw
+        - mvnw.cmd
+        - renting-common
+        - renting-db-migrator
+        - renting-listing-service
+        - renting-booking-service
+        - renting-communication-service
+        - renting-user-service
+        - renting-notification-service
+
+    - name: Записать защищенный файл окружения Compose
       ansible.builtin.template:
         src: templates/renting.env.j2
         dest: "{{ renting_deploy_path }}/.env"
@@ -86,21 +183,42 @@
         group: "{{ renting_deploy_user }}"
         mode: "0600"
 
-    - name: Собрать образы и запустить все сервисы Compose
-      become_user: "{{ renting_deploy_user }}"
+    - name: Передать архив образов на VPS
+      ansible.builtin.copy:
+        src: "{{ renting_image_archive }}"
+        dest: "{{ renting_deploy_path }}/images-{{ renting_image_tag }}.tar"
+        owner: "{{ renting_deploy_user }}"
+        group: "{{ renting_deploy_user }}"
+        mode: "0644"
+
+    - name: Загрузить собранные на ноутбуке образы в Docker на VPS
+      ansible.builtin.command:
+        argv:
+          - docker
+          - load
+          - --input
+          - "{{ renting_deploy_path }}/images-{{ renting_image_tag }}.tar"
+      register: docker_load
+      changed_when: true
+
+    - name: Удалить переданный архив после загрузки образов
+      ansible.builtin.file:
+        path: "{{ renting_deploy_path }}/images-{{ renting_image_tag }}.tar"
+        state: absent
+
+    - name: Запустить сервисы из уже загруженных образов без сборки и скачивания
       ansible.builtin.command:
         argv:
           - docker
           - compose
           - up
           - --detach
-          - --build
+          - --no-build
         chdir: "{{ renting_deploy_path }}"
       register: compose_up
       changed_when: true
 
     - name: Перезапустить Nginx, чтобы он перечитал смонтированную конфигурацию
-      become_user: "{{ renting_deploy_user }}"
       ansible.builtin.command:
         argv:
           - docker
@@ -110,8 +228,7 @@
         chdir: "{{ renting_deploy_path }}"
       changed_when: true
 
-    - name: Получить текущее состояние сервисов Compose
-      become_user: "{{ renting_deploy_user }}"
+    - name: Получить состояние сервисов Compose
       ansible.builtin.command:
         argv:
           - docker
@@ -124,3 +241,13 @@
     - name: Вывести состояние сервисов Compose
       ansible.builtin.debug:
         var: compose_ps.stdout_lines
+
+- name: Удалить временный архив образов с локальной машины после успешного развертывания
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Удалить локальный архив образов
+      ansible.builtin.file:
+        path: "{{ hostvars['localhost'].renting_image_archive }}"
+        state: absent

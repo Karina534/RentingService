@@ -5,3 +5,15 @@
 renting-gateway
 **/target
 target
+/ansible
+/monitoring
+/docker
+/.agent
+/.github
+/.gitignore
+/AGENTS.md
+/README.md
+/comments.md
+/compose*.yaml
+/compose*.yml
+/.mvn/wrapper/maven-wrapper.jar
