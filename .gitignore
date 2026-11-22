@@ -38,3 +38,4 @@ ansible/group_vars/renting_vps/vault.yml
 /AGENTS.md
 /.agent/
 /comments.md
+/note.txt
