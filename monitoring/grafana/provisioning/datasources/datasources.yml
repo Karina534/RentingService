@@ -14,13 +14,3 @@ datasources:
     access: proxy
     url: http://loki:3100
     editable: false
-  - name: Sentry
-    uid: sentry
-    type: grafana-sentry-datasource
-    access: proxy
-    jsonData:
-      url: https://sentry.io
-      orgSlug: $SENTRY_ORG_SLUG
-    secureJsonData:
-      authToken: $SENTRY_GRAFANA_AUTH_TOKEN
-    editable: false

@@ -18,7 +18,14 @@ spring:
     enabled: false
 server:
   port: ${SERVER_PORT:8083}
+  tomcat:
+    mbeanregistry:
+      enabled: true
 management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   endpoints:
     web:
       exposure:

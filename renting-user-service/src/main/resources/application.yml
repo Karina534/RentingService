@@ -21,7 +21,14 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
 server:
   port: ${SERVER_PORT:8085}
+  tomcat:
+    mbeanregistry:
+      enabled: true
 management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   endpoints:
     web:
       exposure:

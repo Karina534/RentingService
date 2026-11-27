@@ -1,5 +1,13 @@
 discovery.docker "containers" {
-  host = "tcp://docker-socket-proxy:2375"
+  host             = "tcp://docker-socket-proxy:2375"
+  refresh_interval = "2m"
+
+  // Collect only containers from this Compose project. This keeps Docker API
+  // discovery and per-container inspection bounded to RentingService.
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=rentingservice"]
+  }
 }
 
 discovery.relabel "docker_logs" {

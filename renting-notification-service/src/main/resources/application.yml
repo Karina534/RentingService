@@ -49,8 +49,15 @@ logging:
 
 server:
   port: ${SERVER_PORT:8086}
+  tomcat:
+    mbeanregistry:
+      enabled: true
 
 management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   endpoints:
     web:
       exposure:

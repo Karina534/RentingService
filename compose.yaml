@@ -97,6 +97,8 @@ services:
   alloy:
     image: grafana/alloy:v1.21.3
     mem_limit: 64m
+    environment:
+      DOCKER_API_VERSION: "1.47"
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
@@ -112,7 +114,6 @@ services:
 
   grafana:
     image: grafana/grafana:13.3.0
-    mem_limit: 160m
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
@@ -126,6 +127,7 @@ services:
       GF_SMTP_FROM_ADDRESS: grafana@rentingservice.local
       GF_SMTP_FROM_NAME: RentingService Grafana
       GF_SMTP_STARTTLS_POLICY: NoStartTLS
+      GRAFANA_ALERT_EMAIL: ${GRAFANA_ALERT_EMAIL:-alerts@rentingservice.local}
     ports:
       - '127.0.0.1:3000:3000'
     volumes:
