@@ -35,7 +35,7 @@ build/
 .env
 ansible/inventory.ini
 ansible/group_vars/renting_vps/vault.yml
-/AGENTS.md
+/.agent/AGENTS.md
 /.agent/
 /comments.md
 /note.txt

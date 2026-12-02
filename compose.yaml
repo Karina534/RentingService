@@ -7,7 +7,7 @@ x-bounded-logging: &bounded-logging
 services:
   prometheus:
     image: prom/prometheus:v3.15.1
-    mem_limit: 128m
+    mem_limit: 512m
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -25,7 +25,7 @@ services:
 
   blackbox-exporter:
     image: prom/blackbox-exporter:v0.29.1
-    mem_limit: 32m
+    mem_limit: 128m
     command:
       - --config.file=/etc/blackbox_exporter/blackbox.yml
     volumes:
@@ -36,7 +36,7 @@ services:
 
   node-exporter:
     image: prom/node-exporter:v1.12.1
-    mem_limit: 32m
+    mem_limit: 128m
     command:
       - --path.procfs=/host/proc
       - --path.sysfs=/host/sys
@@ -53,7 +53,7 @@ services:
 
   cadvisor:
     image: ghcr.io/google/cadvisor:0.55.1
-    mem_limit: 96m
+    mem_limit: 256m
     command:
       - --store_container_labels=false
       - --whitelisted_container_labels=com.docker.compose.service
@@ -69,7 +69,7 @@ services:
 
   loki:
     image: grafana/loki:3.7.8
-    mem_limit: 128m
+    mem_limit: 1024m
     command: [-config.file=/etc/loki/local-config.yaml]
     volumes:
       - ./monitoring/loki/loki.yml:/etc/loki/local-config.yaml:ro
@@ -80,7 +80,7 @@ services:
 
   docker-socket-proxy:
     image: ghcr.io/tecnativa/docker-socket-proxy:v0.5.0
-    mem_limit: 32m
+    mem_limit: 96m
     environment:
       CONTAINERS: "1"
       EVENTS: "1"
@@ -96,7 +96,7 @@ services:
 
   alloy:
     image: grafana/alloy:v1.21.3
-    mem_limit: 64m
+    mem_limit: 512m
     environment:
       DOCKER_API_VERSION: "1.47"
     command:
@@ -114,6 +114,7 @@ services:
 
   grafana:
     image: grafana/grafana:13.3.0
+    mem_limit: 512m
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}

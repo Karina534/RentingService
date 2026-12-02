@@ -1440,7 +1440,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "100 * sum by (service) (rate(http_server_requests_seconds_count{status=~\"5..\",job=~\"$job\"}[5m])) / sum by (service) (rate(http_server_requests_seconds_count{job=~\"$job\"}[5m]))",
+                        "expr": "100 * (sum by (service) (rate(http_server_requests_seconds_count{status=~\"5..\",job=\"spring-apps\"}[5m])) or on (service) (0 * max by (service) (up{job=\"spring-apps\"}))) / clamp_min((sum by (service) (rate(http_server_requests_seconds_count{job=\"spring-apps\"}[5m])) or on (service) (0 * max by (service) (up{job=\"spring-apps\"}))), 1e-9) and on (service) (up{job=\"spring-apps\"} == 1)",
                         "legendFormat": "{{service}} — 5xx"
                       },
                       "version": "v0"
@@ -1459,7 +1459,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "100 * sum by (service) (rate(http_server_requests_seconds_count{status=~\"4..\",job=~\"$job\"}[5m])) / sum by (service) (rate(http_server_requests_seconds_count{job=~\"$job\"}[5m]))",
+                        "expr": "100 * (sum by (service) (rate(http_server_requests_seconds_count{status=~\"4..\",job=\"spring-apps\"}[5m])) or on (service) (0 * max by (service) (up{job=\"spring-apps\"}))) / clamp_min((sum by (service) (rate(http_server_requests_seconds_count{job=\"spring-apps\"}[5m])) or on (service) (0 * max by (service) (up{job=\"spring-apps\"}))), 1e-9) and on (service) (up{job=\"spring-apps\"} == 1)",
                         "legendFormat": "{{service}} — 4xx"
                       },
                       "version": "v0"

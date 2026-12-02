@@ -11,7 +11,7 @@ target
 /.agent
 /.github
 /.gitignore
-/AGENTS.md
+/.agent/AGENTS.md
 /README.md
 /comments.md
 /compose*.yaml
