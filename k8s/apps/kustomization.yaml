@@ -1,0 +1,26 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: default
+resources:
+  - listing-service.yaml
+  - booking-service.yaml
+  - communication-service.yaml
+  - user-service.yaml
+  - notification-service.yaml
+
+images:
+  - name: renting-listing-service
+    newName: registry.yandexcloud.net/cn1nj2v46lejrqm9j6au/renting-listing-service
+    newTag: "deploy-01"
+  - name: renting-booking-service
+    newName: registry.yandexcloud.net/cn1nj2v46lejrqm9j6au/renting-booking-service
+    newTag: "deploy-01"
+  - name: renting-communication-service
+    newName: registry.yandexcloud.net/cn1nj2v46lejrqm9j6au/renting-communication-service
+    newTag: "deploy-01"
+  - name: renting-user-service
+    newName: registry.yandexcloud.net/cn1nj2v46lejrqm9j6au/renting-user-service
+    newTag: "deploy-01"
+  - name: renting-notification-service
+    newName: registry.yandexcloud.net/cn1nj2v46lejrqm9j6au/renting-notification-service
+    newTag: "deploy-01"

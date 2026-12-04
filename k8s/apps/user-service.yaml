@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: user-service
+  template:
+    metadata:
+      labels:
+        app: user-service
+    spec:
+      containers:
+        - name: user-service
+          image: renting-user-service
+          ports:
+            - name: http
+              containerPort: 8085
+          envFrom:
+            - configMapRef:
+                name: renting-app
+          env:
+            - name: SERVER_PORT
+              value: "8085"
+            - name: SERVICES_LISTING_BASE_URL
+              value: "http://listing-service:8082"
+            - name: SERVICES_BOOKING_BASE_URL
+              value: "http://booking-service:8083"
+            - name: SERVICES_COMMUNICATION_BASE_URL
+              value: "http://communication-service:8084"
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: "kafka:9092"
+            - name: EMAIL_NOTIFICATIONS_TOPIC
+              value: "email-notifications"
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: renting-app-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: renting-app-secrets
+                  key: POSTGRES_PASSWORD
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: renting-app-secrets
+                  key: JWT_SECRET
+            - name: INTERNAL_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: renting-app-secrets
+                  key: INTERNAL_SERVICE_TOKEN
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+          volumeMounts:
+            - name: postgres-ca
+              mountPath: /etc/postgresql-ca
+              readOnly: true
+      volumes:
+        - name: postgres-ca
+          configMap:
+            name: postgres-ca
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+spec:
+  type: ClusterIP
+  selector:
+    app: user-service
+  ports:
+    - name: http
+      port: 8085
+      targetPort: http

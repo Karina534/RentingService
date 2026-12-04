@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: renting-app
+data:
+  SPRING_DATASOURCE_URL: "jdbc:postgresql://rc1a-t1s98mfl4as0s4t0.mdb.yandexcloud.net:6432/renting_service?sslmode=verify-full&sslrootcert=/etc/postgresql-ca/root.crt"
+  JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+  SENTRY_ENVIRONMENT: "cloud"

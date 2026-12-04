@@ -1,0 +1,60 @@
+discovery.kubernetes "pods" {
+  role = "pod"
+
+  namespaces {
+    names = [sys.env("POD_NAMESPACE")]
+  }
+}
+
+discovery.relabel "project_logs" {
+  targets = discovery.kubernetes.pods.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app"]
+    target_label  = "service"
+  }
+
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_batch_kubernetes_io_job_name"]
+    regex         = "renting-db-migrator(-.*)?"
+    replacement   = "renting-db-migrator"
+    target_label  = "service"
+  }
+
+  rule {
+    source_labels = ["service"]
+    regex         = "listing-service|booking-service|communication-service|user-service|notification-service|renting-db-migrator|kafka|mailhog|nginx|prometheus|blackbox-exporter|loki|grafana"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    target_label  = "namespace"
+  }
+
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label  = "pod"
+  }
+
+  rule {
+    source_labels = ["__meta_kubernetes_pod_container_name"]
+    target_label  = "container"
+  }
+
+  rule {
+    target_label = "job"
+    replacement  = "kubernetes"
+  }
+}
+
+loki.source.kubernetes "project_logs" {
+  targets    = discovery.relabel.project_logs.output
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

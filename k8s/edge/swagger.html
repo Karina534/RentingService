@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RentingService API</title>
+  <link rel="stylesheet" href="/docs/swagger-ui.css">
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="/docs/swagger-ui-bundle.js"></script>
+  <script src="/docs/swagger-ui-standalone-preset.js"></script>
+  <script>
+    SwaggerUIBundle({
+      dom_id: "#swagger-ui",
+      layout: "StandaloneLayout",
+      presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
+      validatorUrl: null,
+      urls: [
+        { name: "Объявления", url: "/docs/listing/openapi.json" },
+        { name: "Бронирования", url: "/docs/booking/openapi.json" },
+        { name: "Аренда и чаты", url: "/docs/communication/openapi.json" },
+        { name: "Пользователи", url: "/docs/user/openapi.json" }
+      ]
+    });
+  </script>
+</body>
+</html>

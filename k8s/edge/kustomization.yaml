@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: default
+resources:
+  - nginx.yaml
+
+configMapGenerator:
+  - name: nginx-config
+    files:
+      - nginx.conf
+      - proxy_headers.conf
+  - name: nginx-swagger
+    files:
+      - index.html=swagger.html

@@ -1,0 +1,57 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: RentingService email
+    receivers:
+      - uid: renting-service-email
+        type: email
+        settings:
+          addresses: $GRAFANA_ALERT_EMAIL
+          singleEmail: true
+
+groups:
+  - orgId: 1
+    name: service-health
+    folder: RentingService
+    interval: 20s
+    rules:
+      - uid: spring-service-down
+        title: Spring-сервис недоступен
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange:
+              from: 60
+              to: 0
+            model:
+              editorMode: code
+              expr: 1 - probe_success{job="spring-health"}
+              instant: true
+              range: false
+              refId: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange:
+              from: 0
+              to: 0
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: "$A > 0"
+              refId: B
+              type: math
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 1m
+        annotations:
+          summary: Сервис {{ $labels.service }} недоступен
+          description: Blackbox Exporter не может успешно обратиться к health endpoint сервиса {{ $labels.service }}.
+        labels:
+          severity: critical
+        notification_settings:
+          receiver: RentingService email
