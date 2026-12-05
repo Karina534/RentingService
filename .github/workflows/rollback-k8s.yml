@@ -17,7 +17,7 @@ defaults:
 jobs:
   rollback:
     if: github.ref == 'refs/heads/deploy'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, renting-deploy]
     timeout-minutes: 30
     environment: yandex-deploy
     concurrency:
@@ -50,20 +50,26 @@ jobs:
           YC_K8S_CLUSTER_ID: ${{ vars.YC_K8S_CLUSTER_ID }}
         run: |
           : "${YC_SA_KEY_JSON:?Set the YC_SA_KEY_JSON environment secret}"
-          curl -fsSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh |
-            bash -s -- -i "$RUNNER_TEMP/yc" -n
-          export PATH="$RUNNER_TEMP/yc/bin:$PATH"
-          echo "$RUNNER_TEMP/yc/bin" >> "$GITHUB_PATH"
           umask 077
-          key="$RUNNER_TEMP/yc-key.json"
+          runner_home=$(mktemp -d "$RUNNER_TEMP/renting-home.XXXXXX")
+          export HOME="$runner_home"
+          export DOCKER_CONFIG="$HOME/.docker"
+          mkdir -p "$DOCKER_CONFIG"
+          printf 'HOME=%s\nDOCKER_CONFIG=%s\n' "$HOME" "$DOCKER_CONFIG" >> "$GITHUB_ENV"
+
+          curl -fsSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh |
+            bash -s -- -i "$HOME/yc" -n
+          export PATH="$HOME/yc/bin:$PATH"
+          echo "$HOME/yc/bin" >> "$GITHUB_PATH"
+          key="$HOME/yc-key.json"
           printf '%s' "$YC_SA_KEY_JSON" > "$key"
           yc config profile create renting-ci
           yc config set service-account-key "$key"
           yc iam create-token | docker login --username iam --password-stdin registry.yandexcloud.net
 
-          KUBECONFIG="$RUNNER_TEMP/renting-kubeconfig"
+          KUBECONFIG="$HOME/renting-kubeconfig"
           yc managed-kubernetes cluster get-credentials "$YC_K8S_CLUSTER_ID" \
-            --external --kubeconfig "$KUBECONFIG"
+            --internal --kubeconfig "$KUBECONFIG"
           echo "KUBECONFIG=$KUBECONFIG" >> "$GITHUB_ENV"
 
       - name: Roll back application images and verify HTTPS

@@ -142,7 +142,7 @@ jobs:
       (needs.integration.result == 'success' ||
         (needs.integration.result == 'skipped' && needs.detect-changes.outputs.release_needed == 'false' &&
           needs.detect-changes.outputs.workflow_changed == 'true'))
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, renting-deploy]
     timeout-minutes: 20
     environment: yandex-deploy
     concurrency:
@@ -176,18 +176,22 @@ jobs:
         run: |
           : "${YC_SA_KEY_JSON:?Set the YC_SA_KEY_JSON environment secret}"
           : "${YC_K8S_CLUSTER_ID:?Set the YC_K8S_CLUSTER_ID environment variable}"
-          curl -fsSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh |
-            bash -s -- -i "$RUNNER_TEMP/yc" -n
-          export PATH="$RUNNER_TEMP/yc/bin:$PATH"
-          echo "$RUNNER_TEMP/yc/bin" >> "$GITHUB_PATH"
           umask 077
-          key="$RUNNER_TEMP/yc-key.json"
+          runner_home=$(mktemp -d "$RUNNER_TEMP/renting-home.XXXXXX")
+          export HOME="$runner_home"
+          printf 'HOME=%s\n' "$HOME" >> "$GITHUB_ENV"
+
+          curl -fsSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh |
+            bash -s -- -i "$HOME/yc" -n
+          export PATH="$HOME/yc/bin:$PATH"
+          echo "$HOME/yc/bin" >> "$GITHUB_PATH"
+          key="$HOME/yc-key.json"
           printf '%s' "$YC_SA_KEY_JSON" > "$key"
           yc config profile create renting-ci
           yc config set service-account-key "$key"
-          KUBECONFIG="$RUNNER_TEMP/renting-kubeconfig"
+          KUBECONFIG="$HOME/renting-kubeconfig"
           yc managed-kubernetes cluster get-credentials "$YC_K8S_CLUSTER_ID" \
-            --external --kubeconfig "$KUBECONFIG"
+            --internal --kubeconfig "$KUBECONFIG"
           echo "KUBECONFIG=$KUBECONFIG" >> "$GITHUB_ENV"
       - name: Check Kubernetes API connectivity
         if: needs.integration.result == 'skipped' || steps.freshness.outputs.current == 'true'
