@@ -2,7 +2,19 @@ name: Maven reactor
 
 on:
   push:
+    branches-ignore: [deploy]
+    paths: &maven-paths
+      - 'renting-*/src/**'
+      - 'renting-*/pom.xml'
+      - 'pom.xml'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'mvnw'
+      - '.mvn/**'
+      - '.github/workflows/maven.yml'
+      - '!**/*.md'
   pull_request:
+    paths: *maven-paths
 
 jobs:
   verify:

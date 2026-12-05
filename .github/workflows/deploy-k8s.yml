@@ -1,0 +1,237 @@
+name: Deploy RentingService to Kubernetes
+
+on:
+  push:
+    branches: [deploy]
+    paths:
+      - 'renting-*/src/main/**'
+      - 'renting-*/src/test/**'
+      - 'renting-*/pom.xml'
+      - 'pom.xml'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'compose.yaml'
+      - 'compose.build.yaml'
+      - 'mvnw'
+      - '.mvn/**'
+      - 'k8s/apps/**'
+      - 'k8s/migrations/**'
+      - 'ci/detect-release-changes.sh'
+      - 'ci/smoke-compose.sh'
+      - '.github/workflows/deploy-k8s.yml'
+      - '!**/*.md'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run Maven tests
+        run: ./mvnw -B verify
+
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      release_needed: ${{ steps.diff.outputs.release_needed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check release paths
+        id: diff
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: bash ci/detect-release-changes.sh "$BEFORE_SHA" "$GITHUB_SHA"
+
+  build-and-push:
+    needs: [verify, detect-changes]
+    if: needs.detect-changes.outputs.release_needed == 'true'
+    runs-on: ubuntu-latest
+    environment: yandex-deploy
+    strategy:
+      fail-fast: false
+      matrix:
+        module:
+          - renting-db-migrator
+          - renting-listing-service
+          - renting-booking-service
+          - renting-communication-service
+          - renting-user-service
+          - renting-notification-service
+    steps:
+      - uses: actions/checkout@v4
+      - name: Authenticate to Cloud Registry
+        env:
+          YC_SA_KEY_JSON: ${{ secrets.YC_SA_KEY_JSON }}
+        run: |
+          : "${YC_SA_KEY_JSON:?Set the YC_SA_KEY_JSON environment secret}"
+          curl -fsSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh |
+            bash -s -- -i "$RUNNER_TEMP/yc" -n
+          export PATH="$RUNNER_TEMP/yc/bin:$PATH"
+          umask 077
+          key="$RUNNER_TEMP/yc-key.json"
+          printf '%s' "$YC_SA_KEY_JSON" > "$key"
+          yc config profile create renting-ci
+          yc config set service-account-key "$key"
+          yc iam create-token | docker login --username iam --password-stdin registry.yandexcloud.net
+      - name: Build and push image
+        env:
+          MODULE: ${{ matrix.module }}
+          YC_REGISTRY_PREFIX: ${{ vars.YC_REGISTRY_PREFIX }}
+        run: |
+          : "${YC_REGISTRY_PREFIX:?Set the YC_REGISTRY_PREFIX environment variable}"
+          image="${YC_REGISTRY_PREFIX%/}/$MODULE:$GITHUB_SHA"
+          docker build --platform linux/amd64 --build-arg "MODULE=$MODULE" --tag "$image" .
+          docker push "$image"
+
+  integration:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: yandex-deploy
+    steps:
+      - uses: actions/checkout@v4
+      - name: Authenticate to Cloud Registry
+        env:
+          YC_SA_KEY_JSON: ${{ secrets.YC_SA_KEY_JSON }}
+        run: |
+          : "${YC_SA_KEY_JSON:?Set the YC_SA_KEY_JSON environment secret}"
+          curl -fsSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh |
+            bash -s -- -i "$RUNNER_TEMP/yc" -n
+          export PATH="$RUNNER_TEMP/yc/bin:$PATH"
+          umask 077
+          key="$RUNNER_TEMP/yc-key.json"
+          printf '%s' "$YC_SA_KEY_JSON" > "$key"
+          yc config profile create renting-ci
+          yc config set service-account-key "$key"
+          yc iam create-token | docker login --username iam --password-stdin registry.yandexcloud.net
+      - name: Check the public listings endpoint
+        env:
+          YC_REGISTRY_PREFIX: ${{ vars.YC_REGISTRY_PREFIX }}
+        run: |
+          : "${YC_REGISTRY_PREFIX:?Set the YC_REGISTRY_PREFIX environment variable}"
+          bash ci/smoke-compose.sh "$GITHUB_SHA"
+
+  deploy:
+    needs: integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: yandex-deploy
+    concurrency:
+      group: renting-yandex-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check whether a newer push changes the release
+        id: freshness
+        run: |
+          git fetch origin deploy
+          changes=$(env -u GITHUB_OUTPUT bash ci/detect-release-changes.sh "$GITHUB_SHA" FETCH_HEAD)
+          if git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD && [[ "$changes" == 'release_needed=false' ]]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Skipped deployment because the deploy branch has newer release changes.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Install kubectl
+        if: steps.freshness.outputs.current == 'true'
+        uses: azure/setup-kubectl@v4
+        with:
+          version: ${{ vars.KUBECTL_VERSION || 'latest' }}
+      - name: Authenticate to Yandex Managed Kubernetes
+        if: steps.freshness.outputs.current == 'true'
+        env:
+          YC_SA_KEY_JSON: ${{ secrets.YC_SA_KEY_JSON }}
+          YC_K8S_CLUSTER_ID: ${{ vars.YC_K8S_CLUSTER_ID }}
+        run: |
+          : "${YC_SA_KEY_JSON:?Set the YC_SA_KEY_JSON environment secret}"
+          : "${YC_K8S_CLUSTER_ID:?Set the YC_K8S_CLUSTER_ID environment variable}"
+          curl -fsSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh |
+            bash -s -- -i "$RUNNER_TEMP/yc" -n
+          export PATH="$RUNNER_TEMP/yc/bin:$PATH"
+          echo "$RUNNER_TEMP/yc/bin" >> "$GITHUB_PATH"
+          umask 077
+          key="$RUNNER_TEMP/yc-key.json"
+          printf '%s' "$YC_SA_KEY_JSON" > "$key"
+          yc config profile create renting-ci
+          yc config set service-account-key "$key"
+          KUBECONFIG="$RUNNER_TEMP/renting-kubeconfig"
+          yc managed-kubernetes cluster get-credentials "$YC_K8S_CLUSTER_ID" \
+            --external --kubeconfig "$KUBECONFIG"
+          echo "KUBECONFIG=$KUBECONFIG" >> "$GITHUB_ENV"
+      - name: Apply migrations and roll out applications
+        if: steps.freshness.outputs.current == 'true'
+        env:
+          YC_REGISTRY_PREFIX: ${{ vars.YC_REGISTRY_PREFIX }}
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+        run: |
+          : "${YC_REGISTRY_PREFIX:?Set the YC_REGISTRY_PREFIX environment variable}"
+          : "${APP_BASE_URL:?Set the APP_BASE_URL environment variable}"
+          services=({listing,booking,communication,user,notification}-service)
+          suffix="-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          job="renting-db-migrator$suffix"
+          apps=k8s/.ci-apps
+          migrations=k8s/.ci-migrations
+          mkdir -p "$apps" "$migrations"
+
+          write_overlay() {
+            local base=$1
+            shift
+            printf 'apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - ../%s\nimages:\n' "$base"
+            local module image
+            for module in "$@"; do
+              image="${YC_REGISTRY_PREFIX%/}/$module"
+              printf '  - name: %s\n    newTag: "%s"\n' "$image" "$GITHUB_SHA"
+            done
+          }
+          modules=()
+          for service in "${services[@]}"; do modules+=("renting-$service"); done
+          write_overlay apps "${modules[@]}" > "$apps/kustomization.yaml"
+          write_overlay migrations renting-db-migrator > "$migrations/kustomization.yaml"
+          printf 'nameSuffix: "%s"\n' "$suffix" >> "$migrations/kustomization.yaml"
+
+          app_manifests="$RUNNER_TEMP/renting-apps.yaml"
+          migration_manifests="$RUNNER_TEMP/renting-migration.yaml"
+          kubectl kustomize "$apps" > "$app_manifests"
+          kubectl kustomize "$migrations" > "$migration_manifests"
+          for module in "${modules[@]}"; do
+            grep -Fq "image: ${YC_REGISTRY_PREFIX%/}/$module:$GITHUB_SHA" "$app_manifests"
+          done
+          grep -Fq "image: ${YC_REGISTRY_PREFIX%/}/renting-db-migrator:$GITHUB_SHA" "$migration_manifests"
+
+          {
+            printf '### Release\n\n- Target SHA: \x60%s\x60\n- Images before deployment:\n\n\x60\x60\x60\n' "$GITHUB_SHA"
+            for service in "${services[@]}"; do
+              kubectl -n default get "deployment/$service" \
+                -o 'jsonpath={.metadata.name}{"\t"}{.spec.template.spec.containers[0].image}{"\n"}'
+            done
+            printf '\x60\x60\x60\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          kubectl -n default apply --dry-run=server -f "$migration_manifests"
+          kubectl -n default apply --dry-run=server -f "$app_manifests"
+          kubectl -n default apply -f "$migration_manifests"
+          if ! kubectl -n default wait --for=condition=complete "job/$job" --timeout=300s; then
+            kubectl -n default logs "job/$job" --all-containers=true || true
+            exit 1
+          fi
+          kubectl -n default apply -f "$app_manifests"
+          for service in "${services[@]}"; do
+            kubectl -n default rollout status "deployment/$service" --timeout=300s
+          done
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 --retry-all-errors \
+            --max-time 15 "${APP_BASE_URL%/}/api/v1/listings" > /dev/null
+          echo 'HTTPS smoke check passed.' >> "$GITHUB_STEP_SUMMARY"

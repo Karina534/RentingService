@@ -1,0 +1,105 @@
+name: Roll back RentingService on Kubernetes
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing image tag for all five applications (for example deploy-01 or a commit SHA)
+        required: true
+        type: string
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/deploy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: yandex-deploy
+    concurrency:
+      group: renting-yandex-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Validate release tag and configuration
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          YC_REGISTRY_PREFIX: ${{ vars.YC_REGISTRY_PREFIX }}
+          YC_K8S_CLUSTER_ID: ${{ vars.YC_K8S_CLUSTER_ID }}
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]; then
+            echo '::error::Enter a valid Docker image tag.'
+            exit 1
+          fi
+          : "${YC_REGISTRY_PREFIX:?Set the YC_REGISTRY_PREFIX environment variable}"
+          : "${YC_K8S_CLUSTER_ID:?Set the YC_K8S_CLUSTER_ID environment variable}"
+          : "${APP_BASE_URL:?Set the APP_BASE_URL environment variable}"
+
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: ${{ vars.KUBECTL_VERSION || 'latest' }}
+
+      - name: Authenticate to Cloud Registry and Managed Kubernetes
+        env:
+          YC_SA_KEY_JSON: ${{ secrets.YC_SA_KEY_JSON }}
+          YC_K8S_CLUSTER_ID: ${{ vars.YC_K8S_CLUSTER_ID }}
+        run: |
+          : "${YC_SA_KEY_JSON:?Set the YC_SA_KEY_JSON environment secret}"
+          curl -fsSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh |
+            bash -s -- -i "$RUNNER_TEMP/yc" -n
+          export PATH="$RUNNER_TEMP/yc/bin:$PATH"
+          echo "$RUNNER_TEMP/yc/bin" >> "$GITHUB_PATH"
+          umask 077
+          key="$RUNNER_TEMP/yc-key.json"
+          printf '%s' "$YC_SA_KEY_JSON" > "$key"
+          yc config profile create renting-ci
+          yc config set service-account-key "$key"
+          yc iam create-token | docker login --username iam --password-stdin registry.yandexcloud.net
+
+          KUBECONFIG="$RUNNER_TEMP/renting-kubeconfig"
+          yc managed-kubernetes cluster get-credentials "$YC_K8S_CLUSTER_ID" \
+            --external --kubeconfig "$KUBECONFIG"
+          echo "KUBECONFIG=$KUBECONFIG" >> "$GITHUB_ENV"
+
+      - name: Roll back application images and verify HTTPS
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          YC_REGISTRY_PREFIX: ${{ vars.YC_REGISTRY_PREFIX }}
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+        run: |
+          services=({listing,booking,communication,user,notification}-service)
+          registry="${YC_REGISTRY_PREFIX%/}"
+          for service in "${services[@]}"; do
+            image="$registry/renting-$service:$RELEASE_TAG"
+            if ! docker buildx imagetools inspect "$image" > /dev/null; then
+              echo "::error::Cannot read $image from Cloud Registry."
+              exit 1
+            fi
+            kubectl -n default set image "deployment/$service" "$service=$image" --dry-run=server
+          done
+
+          {
+            printf '### Rollback\n\nTarget tag: \x60%s\x60\n\nImages before rollback:\n\n\x60\x60\x60\n' "$RELEASE_TAG"
+            for service in "${services[@]}"; do
+              kubectl -n default get "deployment/$service" \
+                -o 'jsonpath={.metadata.name}{"\t"}{.spec.template.spec.containers[0].image}{"\n"}'
+            done
+            printf '\x60\x60\x60\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for service in "${services[@]}"; do
+            image="$registry/renting-$service:$RELEASE_TAG"
+            kubectl -n default set image "deployment/$service" "$service=$image"
+          done
+          for service in "${services[@]}"; do
+            kubectl -n default rollout status "deployment/$service" --timeout=300s
+          done
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 --retry-all-errors \
+            --max-time 15 "${APP_BASE_URL%/}/api/v1/listings" |
+            jq -e '.content | type == "array"' > /dev/null
+          echo 'HTTPS smoke check passed after rollback.' >> "$GITHUB_STEP_SUMMARY"
