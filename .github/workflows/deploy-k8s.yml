@@ -45,6 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       release_needed: ${{ steps.diff.outputs.release_needed }}
+      workflow_changed: ${{ steps.workflow-diff.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,6 +55,16 @@ jobs:
         env:
           BEFORE_SHA: ${{ github.event.before }}
         run: bash ci/detect-release-changes.sh "$BEFORE_SHA" "$GITHUB_SHA"
+      - name: Check whether the deployment workflow changed
+        id: workflow-diff
+        if: steps.diff.outputs.release_needed == 'false'
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          changed=$(git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" -- .github/workflows/deploy-k8s.yml)
+          if [[ -n "$changed" ]]; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
 
   build-and-push:
     needs: [verify, detect-changes]
@@ -125,7 +136,12 @@ jobs:
           bash ci/smoke-compose.sh "$GITHUB_SHA"
 
   deploy:
-    needs: integration
+    needs: [verify, detect-changes, integration]
+    if: >-
+      !cancelled() && needs.verify.result == 'success' && needs.detect-changes.result == 'success' &&
+      (needs.integration.result == 'success' ||
+        (needs.integration.result == 'skipped' && needs.detect-changes.outputs.release_needed == 'false' &&
+          needs.detect-changes.outputs.workflow_changed == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: yandex-deploy
@@ -138,6 +154,7 @@ jobs:
           fetch-depth: 0
       - name: Check whether a newer push changes the release
         id: freshness
+        if: needs.integration.result == 'success'
         run: |
           git fetch origin deploy
           changes=$(env -u GITHUB_OUTPUT bash ci/detect-release-changes.sh "$GITHUB_SHA" FETCH_HEAD)
@@ -147,12 +164,12 @@ jobs:
             echo 'Skipped deployment because the deploy branch has newer release changes.' >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Install kubectl
-        if: steps.freshness.outputs.current == 'true'
+        if: needs.integration.result == 'skipped' || steps.freshness.outputs.current == 'true'
         uses: azure/setup-kubectl@v4
         with:
           version: ${{ vars.KUBECTL_VERSION || 'latest' }}
       - name: Authenticate to Yandex Managed Kubernetes
-        if: steps.freshness.outputs.current == 'true'
+        if: needs.integration.result == 'skipped' || steps.freshness.outputs.current == 'true'
         env:
           YC_SA_KEY_JSON: ${{ secrets.YC_SA_KEY_JSON }}
           YC_K8S_CLUSTER_ID: ${{ vars.YC_K8S_CLUSTER_ID }}
@@ -173,7 +190,7 @@ jobs:
             --external --kubeconfig "$KUBECONFIG"
           echo "KUBECONFIG=$KUBECONFIG" >> "$GITHUB_ENV"
       - name: Check Kubernetes API connectivity
-        if: steps.freshness.outputs.current == 'true'
+        if: needs.integration.result == 'skipped' || steps.freshness.outputs.current == 'true'
         run: |
           server=$(kubectl config view --minify -o 'jsonpath={.clusters[0].cluster.server}')
           curl --silent --show-error --insecure --connect-timeout 5 --max-time 10 \
@@ -182,7 +199,7 @@ jobs:
             "$server/version"
           kubectl --request-timeout=10s -n default get deployment/listing-service -o name
       - name: Apply migrations and roll out applications
-        if: steps.freshness.outputs.current == 'true'
+        if: needs.integration.result == 'success' && steps.freshness.outputs.current == 'true'
         env:
           YC_REGISTRY_PREFIX: ${{ vars.YC_REGISTRY_PREFIX }}
           APP_BASE_URL: ${{ vars.APP_BASE_URL }}
