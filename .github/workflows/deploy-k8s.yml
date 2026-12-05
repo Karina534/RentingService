@@ -172,6 +172,15 @@ jobs:
           yc managed-kubernetes cluster get-credentials "$YC_K8S_CLUSTER_ID" \
             --external --kubeconfig "$KUBECONFIG"
           echo "KUBECONFIG=$KUBECONFIG" >> "$GITHUB_ENV"
+      - name: Check Kubernetes API connectivity
+        if: steps.freshness.outputs.current == 'true'
+        run: |
+          server=$(kubectl config view --minify -o 'jsonpath={.clusters[0].cluster.server}')
+          curl --silent --show-error --insecure --connect-timeout 5 --max-time 10 \
+            --output /dev/null \
+            --write-out 'Kubernetes API: HTTP %{http_code}, TCP %{time_connect}s\n' \
+            "$server/version"
+          kubectl --request-timeout=10s -n default get deployment/listing-service -o name
       - name: Apply migrations and roll out applications
         if: steps.freshness.outputs.current == 'true'
         env:
