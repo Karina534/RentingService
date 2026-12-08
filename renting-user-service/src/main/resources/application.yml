@@ -52,8 +52,15 @@ app:
     refresh-ttl: P7D
   internal-service-token: ${INTERNAL_SERVICE_TOKEN:}
 springdoc:
+  writer-with-default-pretty-printer: true
+  default-produces-media-type: application/json
+  override-with-generic-response: false
+  paths-to-exclude:
+    - /api/v1/internal/**
+    - /api/v1/listings/_debug/**
   api-docs:
     path: /api-docs
+    version: OPENAPI_3_1
   swagger-ui:
     path: /swagger-ui.html
 services:

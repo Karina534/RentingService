@@ -1,0 +1,1018 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "Объявления",
+    "description" : "Поиск жилья, управление объявлениями и фотографиями.",
+    "version" : "1.0.0"
+  },
+  "servers" : [ {
+    "url" : "/",
+    "description" : "Сервер, на котором открыт Swagger UI"
+  } ],
+  "security" : [ {
+    "BearerAuth" : [ ]
+  } ],
+  "tags" : [ {
+    "name" : "Listings",
+    "description" : "Объявления и фотографии"
+  } ],
+  "paths" : {
+    "/api/v1/listings" : {
+      "get" : {
+        "tags" : [ "Listings" ],
+        "summary" : "Поиск объявлений",
+        "description" : "Возвращает список объявлений по фильтрам, цене, датам и радиусу",
+        "operationId" : "search",
+        "parameters" : [ {
+          "name" : "rentMode",
+          "in" : "query",
+          "description" : "Тип аренды. Укажите его вместе с фильтром цены.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DAILY", "MONTHLY" ]
+          }
+        }, {
+          "name" : "houseType",
+          "in" : "query",
+          "description" : "Тип жилья.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "STUDIO", "ONE_ROOM", "TWO_ROOM", "FOUR_ROOM", "FIVE_ROOM", "SIX_ROOM" ]
+          }
+        }, {
+          "name" : "priceMin",
+          "in" : "query",
+          "description" : "Нижняя граница цены за ночь или месяц.",
+          "required" : false,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "name" : "priceMax",
+          "in" : "query",
+          "description" : "Верхняя граница цены за ночь или месяц.",
+          "required" : false,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "name" : "lat",
+          "in" : "query",
+          "description" : "Широта центра поиска. Используется вместе с lng и radiusKm.",
+          "required" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }, {
+          "name" : "lng",
+          "in" : "query",
+          "description" : "Долгота центра поиска. Используется вместе с lat и radiusKm.",
+          "required" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }, {
+          "name" : "radiusKm",
+          "in" : "query",
+          "description" : "Радиус поиска в километрах.",
+          "required" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }, {
+          "name" : "startDate",
+          "in" : "query",
+          "description" : "Начало периода доступности для посуточной аренды.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "endDate",
+          "in" : "query",
+          "description" : "Конец периода доступности для посуточной аренды.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Страница объявлений по заданным фильтрам.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseListingResponse"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ ]
+      },
+      "post" : {
+        "tags" : [ "Listings" ],
+        "summary" : "Создать объявление",
+        "description" : "Создаёт новое объявление с данными аренды и координатами",
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateListingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Объявление создано.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListingResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BusinessError"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/api/v1/listings/{listingId}/photos" : {
+      "get" : {
+        "tags" : [ "Listings" ],
+        "summary" : "Список фото",
+        "description" : "Возвращает все фотографии объявления",
+        "operationId" : "listPhotos",
+        "parameters" : [ {
+          "name" : "listingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Фотографии объявления.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PhotoResponse"
+                  }
+                }
+              }
+            }
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ ]
+      },
+      "post" : {
+        "tags" : [ "Listings" ],
+        "summary" : "Добавить фото",
+        "description" : "Добавляет фотографию к объявлению",
+        "operationId" : "addPhoto",
+        "parameters" : [ {
+          "name" : "listingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AddPhotoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Фотография добавлена.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PhotoResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/api/v1/listings/{listingId}/deactivate" : {
+      "post" : {
+        "tags" : [ "Listings" ],
+        "summary" : "Деактивировать объявление",
+        "description" : "Скрывает объявление из поиска",
+        "operationId" : "deactivate",
+        "parameters" : [ {
+          "name" : "listingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Объявление снято с показа."
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/listings/{listingId}/activate" : {
+      "post" : {
+        "tags" : [ "Listings" ],
+        "summary" : "Активировать объявление",
+        "description" : "Включает показ объявления в поиске",
+        "operationId" : "activate",
+        "parameters" : [ {
+          "name" : "listingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Объявление активировано."
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/listings/{listingId}" : {
+      "get" : {
+        "tags" : [ "Listings" ],
+        "summary" : "Детали объявления",
+        "description" : "Возвращает полную информацию об объявлении и его фото",
+        "operationId" : "get",
+        "parameters" : [ {
+          "name" : "listingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Объявление с деталями и фотографиями.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListingDetailsResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ ]
+      },
+      "patch" : {
+        "tags" : [ "Listings" ],
+        "summary" : "Обновить объявление",
+        "description" : "Изменяет основные поля объявления владельцем",
+        "operationId" : "update",
+        "parameters" : [ {
+          "name" : "listingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateListingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Обновлённое объявление.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListingResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/api/v1/listings/{listingId}/photos/{photoId}" : {
+      "delete" : {
+        "tags" : [ "Listings" ],
+        "summary" : "Удалить фото",
+        "description" : "Удаляет фотографию из объявления",
+        "operationId" : "deletePhoto",
+        "parameters" : [ {
+          "name" : "listingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "photoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Фотография удалена."
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        }
+      },
+      "patch" : {
+        "tags" : [ "Listings" ],
+        "summary" : "Обновить фото",
+        "description" : "Меняет признак основного фото или другие параметры фото",
+        "operationId" : "updatePhoto",
+        "parameters" : [ {
+          "name" : "listingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "photoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdatePhotoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Обновлённая фотография.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PhotoResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/ValidationError"
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "ErrorResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "details" : {
+            "type" : "object",
+            "additionalProperties" : true
+          }
+        }
+      },
+      "FieldErrorDto" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ValidationErrorResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "fieldErrors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FieldErrorDto"
+            }
+          }
+        }
+      },
+      "CreateListingRequest" : {
+        "type" : "object",
+        "properties" : {
+          "rentMode" : {
+            "type" : "string",
+            "description" : "Тип аренды определяет, какой блок цены нужно заполнить.",
+            "enum" : [ "DAILY", "MONTHLY" ],
+            "example" : "DAILY"
+          },
+          "title" : {
+            "type" : "string",
+            "example" : "Студия рядом с метро",
+            "maxLength" : 100,
+            "minLength" : 3
+          },
+          "description" : {
+            "type" : "string",
+            "example" : "Есть кухня и рабочее место."
+          },
+          "address" : {
+            "type" : "string",
+            "example" : "Санкт-Петербург, Примерная улица, 10",
+            "maxLength" : 2147483647,
+            "minLength" : 5
+          },
+          "latitude" : {
+            "type" : "number",
+            "format" : "double",
+            "example" : "59.9343"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double",
+            "example" : "30.3351"
+          },
+          "houseType" : {
+            "type" : "string",
+            "enum" : [ "STUDIO", "ONE_ROOM", "TWO_ROOM", "FOUR_ROOM", "FIVE_ROOM", "SIX_ROOM" ],
+            "example" : "STUDIO"
+          },
+          "daily" : {
+            "$ref" : "#/components/schemas/ListingDailyDto",
+            "description" : "Условия посуточной аренды для типа DAILY."
+          },
+          "monthly" : {
+            "$ref" : "#/components/schemas/ListingMonthlyDto",
+            "description" : "Условия долгосрочной аренды для типа MONTHLY."
+          }
+        },
+        "required" : [ "address", "houseType", "rentMode", "title" ]
+      },
+      "ListingDailyDto" : {
+        "type" : "object",
+        "properties" : {
+          "pricePerNight" : {
+            "type" : "number",
+            "example" : "3200.00",
+            "minimum" : 0.01
+          },
+          "minNights" : {
+            "type" : "integer",
+            "format" : "int32",
+            "example" : 1,
+            "minimum" : 1
+          },
+          "maxNights" : {
+            "type" : "integer",
+            "format" : "int32",
+            "example" : 14
+          },
+          "checkInTime" : {
+            "type" : "string",
+            "example" : "15:00"
+          },
+          "checkOutTime" : {
+            "type" : "string",
+            "example" : "12:00"
+          }
+        },
+        "required" : [ "pricePerNight" ]
+      },
+      "ListingMonthlyDto" : {
+        "type" : "object",
+        "properties" : {
+          "pricePerMonth" : {
+            "type" : "number",
+            "minimum" : 0.01
+          },
+          "deposit" : {
+            "type" : "number"
+          },
+          "communalPayments" : {
+            "type" : "boolean"
+          },
+          "minMonth" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "pricePerMonth" ]
+      },
+      "ListingResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "example" : 42
+          },
+          "ownerId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "example" : 7
+          },
+          "rentMode" : {
+            "type" : "string",
+            "enum" : [ "DAILY", "MONTHLY" ],
+            "example" : "DAILY"
+          },
+          "title" : {
+            "type" : "string",
+            "example" : "Студия рядом с метро"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "address" : {
+            "type" : "string"
+          },
+          "lat" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "lng" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "houseType" : {
+            "type" : "string",
+            "enum" : [ "STUDIO", "ONE_ROOM", "TWO_ROOM", "FOUR_ROOM", "FIVE_ROOM", "SIX_ROOM" ],
+            "example" : "STUDIO"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "active" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "AddPhotoRequest" : {
+        "type" : "object",
+        "properties" : {
+          "url" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "isMain" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "url" ]
+      },
+      "PhotoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "listingId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "uploadedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "main" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "UpdateListingRequest" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 3
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "address" : {
+            "type" : "string",
+            "maxLength" : 2147483647,
+            "minLength" : 5
+          },
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "houseType" : {
+            "type" : "string",
+            "enum" : [ "STUDIO", "ONE_ROOM", "TWO_ROOM", "FOUR_ROOM", "FIVE_ROOM", "SIX_ROOM" ]
+          },
+          "isActive" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "UpdatePhotoRequest" : {
+        "type" : "object",
+        "properties" : {
+          "isMain" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "PageResponseListingResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingResponse"
+            }
+          },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableInfo"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "numberOfElements" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "empty" : {
+            "type" : "boolean"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortInfo"
+          }
+        }
+      },
+      "PageableInfo" : {
+        "type" : "object",
+        "properties" : {
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "paged" : {
+            "type" : "boolean"
+          },
+          "unpaged" : {
+            "type" : "boolean"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortInfo"
+          }
+        }
+      },
+      "SortInfo" : {
+        "type" : "object",
+        "properties" : {
+          "sorted" : {
+            "type" : "boolean"
+          },
+          "unsorted" : {
+            "type" : "boolean"
+          },
+          "empty" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ListingDailyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "listingId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pricePerNight" : {
+            "type" : "number"
+          },
+          "minNights" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxNights" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "checkInTime" : {
+            "type" : "string"
+          },
+          "checkOutTime" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingDetailsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "listing" : {
+            "$ref" : "#/components/schemas/ListingResponse"
+          },
+          "daily" : {
+            "$ref" : "#/components/schemas/ListingDailyResponse"
+          },
+          "monthly" : {
+            "$ref" : "#/components/schemas/ListingMonthlyResponse"
+          },
+          "photos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PhotoResponse"
+            }
+          }
+        }
+      },
+      "ListingMonthlyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "listingId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pricePerMonth" : {
+            "type" : "number"
+          },
+          "deposit" : {
+            "type" : "number"
+          },
+          "communalPayments" : {
+            "type" : "boolean"
+          },
+          "minMonth" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      }
+    },
+    "responses" : {
+      "BusinessError" : {
+        "description" : "Запрос нарушает правило операции.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "InvalidCredentials" : {
+        "description" : "Учётные данные или токен сессии недействительны.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Forbidden" : {
+        "description" : "Нужен действующий access token или у пользователя нет прав на действие. Если запрос остановлен до контроллера, тело ошибки может отсутствовать.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "NotFound" : {
+        "description" : "Запрошенный объект или связанная запись не найдены.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Conflict" : {
+        "description" : "Операция конфликтует с текущим состоянием объекта или существующей записью.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "ValidationError" : {
+        "description" : "Одно или несколько полей тела запроса не прошли проверку.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ValidationErrorResponse"
+            },
+            "examples" : {
+              "Незаполненное поле" : {
+                "value" : {
+                  "message" : "Validation failed",
+                  "fieldErrors" : [ {
+                    "message" : "must not be null",
+                    "field" : "title"
+                  } ],
+                  "code" : "VALIDATION_ERROR"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ProfileDependencyError" : {
+        "description" : "Не удалось получить данные профиля из зависимого сервиса.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "BearerAuth" : {
+        "type" : "http",
+        "description" : "Access token из ответа на вход или обновление сессии.",
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT"
+      }
+    }
+  }
+}

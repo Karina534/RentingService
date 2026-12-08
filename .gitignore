@@ -39,3 +39,5 @@ ansible/group_vars/renting_vps/vault.yml
 /.agent/
 /comments.md
 /note.txt
+/.venv-docs/
+/site/

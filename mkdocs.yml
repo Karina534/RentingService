@@ -1,0 +1,51 @@
+site_name: RentingService
+site_description: Документация микросервисного приложения для аренды жилья
+site_url: !ENV DOCS_SITE_URL
+repo_url: https://github.com/Karina534/RentingService
+repo_name: Karina534/RentingService
+
+theme:
+  name: material
+  language: ru
+  font: false
+  palette:
+    primary: indigo
+    accent: indigo
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+
+plugins:
+  - search:
+      lang:
+        - ru
+        - en
+  - swagger-ui-tag:
+      supportedSubmitMethods: []
+      validatorUrl: "none"
+
+markdown_extensions:
+  - tables
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Главная: index.md
+  - Архитектура:
+      - Сервисы и контракты: architecture.md
+      - Схема базы данных: database.md
+      - События Kafka: events.md
+  - API:
+      - Swagger и Postman: api/index.md
+      - Пользователи и авторизация: api/user.md
+      - Объявления: api/listing.md
+      - Бронирования и оплата: api/booking.md
+      - Аренда и чаты: api/communication.md
+  - Эксплуатация:
+      - Локальный запуск: getting-started.md
+      - Деплой и откат: deployment.md
+      - Мониторинг: monitoring.md

@@ -1,0 +1,927 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "Аренда и чаты",
+    "description" : "Заявки на длительную аренду и обмен сообщениями в чатах объявлений.",
+    "version" : "1.0.0"
+  },
+  "servers" : [ {
+    "url" : "/",
+    "description" : "Сервер, на котором открыт Swagger UI"
+  } ],
+  "security" : [ {
+    "BearerAuth" : [ ]
+  } ],
+  "tags" : [ {
+    "name" : "Chats",
+    "description" : "Чаты и сообщения"
+  }, {
+    "name" : "Rents",
+    "description" : "Заявки на аренду"
+  } ],
+  "paths" : {
+    "/api/v1/rents" : {
+      "get" : {
+        "tags" : [ "Rents" ],
+        "summary" : "Список заявок",
+        "description" : "Возвращает заявки текущего пользователя с фильтром по статусу",
+        "operationId" : "list",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "NEW", "IN_PROGRESS", "CLOSED" ]
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Страница заявок текущего гостя.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseRentResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Rents" ],
+        "summary" : "Создать заявку",
+        "description" : "Создаёт заявку на аренду для monthly-объявления",
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateRentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Заявка на длительную аренду создана.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RentResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BusinessError"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/api/v1/rents/{rentId}/close" : {
+      "post" : {
+        "tags" : [ "Rents" ],
+        "summary" : "Закрыть заявку",
+        "description" : "Помечает заявку как закрытую",
+        "operationId" : "close",
+        "parameters" : [ {
+          "name" : "rentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Заявка закрыта.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RentResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/chats" : {
+      "get" : {
+        "tags" : [ "Chats" ],
+        "summary" : "Список чатов",
+        "description" : "Возвращает чаты текущего пользователя",
+        "operationId" : "list_1",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Страница чатов текущего пользователя.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseChatResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Chats" ],
+        "summary" : "Создать чат",
+        "description" : "Создаёт чат с другим пользователем или возвращает существующий",
+        "operationId" : "create_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateChatRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Возвращён новый или ранее созданный чат.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ChatResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BusinessError"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/api/v1/chats/{chatId}/messages" : {
+      "get" : {
+        "tags" : [ "Chats" ],
+        "summary" : "Сообщения чата",
+        "description" : "Возвращает сообщения конкретного чата, отсортированные от новых к старым",
+        "operationId" : "listMessages",
+        "parameters" : [ {
+          "name" : "chatId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Страница сообщений, начиная с самых новых.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseMessageResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Chats" ],
+        "summary" : "Отправить сообщение",
+        "description" : "Добавляет новое сообщение в чат",
+        "operationId" : "sendMessage",
+        "parameters" : [ {
+          "name" : "chatId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SendMessageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Сообщение отправлено.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/api/v1/rents/{rentId}" : {
+      "get" : {
+        "tags" : [ "Rents" ],
+        "summary" : "Детали заявки",
+        "description" : "Возвращает заявку по идентификатору",
+        "operationId" : "get",
+        "parameters" : [ {
+          "name" : "rentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Данные заявки.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RentResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        }
+      },
+      "patch" : {
+        "tags" : [ "Rents" ],
+        "summary" : "Обновить заявку",
+        "description" : "Изменяет статус или способ связи в заявке",
+        "operationId" : "update",
+        "parameters" : [ {
+          "name" : "rentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateRentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Обновлённая заявка.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RentResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/api/v1/chats/{chatId}" : {
+      "delete" : {
+        "tags" : [ "Chats" ],
+        "summary" : "Удалить чат",
+        "description" : "Удаляет чат, если текущий пользователь является его участником",
+        "operationId" : "delete",
+        "parameters" : [ {
+          "name" : "chatId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Чат удалён."
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "ErrorResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "details" : {
+            "type" : "object",
+            "additionalProperties" : true
+          }
+        }
+      },
+      "FieldErrorDto" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ValidationErrorResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "fieldErrors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FieldErrorDto"
+            }
+          }
+        }
+      },
+      "CreateRentRequest" : {
+        "type" : "object",
+        "properties" : {
+          "listingId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "communicationMethod" : {
+            "type" : "string",
+            "enum" : [ "CHAT", "CALL" ]
+          }
+        },
+        "required" : [ "communicationMethod", "listingId" ]
+      },
+      "RentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "listingId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "guestId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "communicationMethod" : {
+            "type" : "string",
+            "enum" : [ "CHAT", "CALL" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "NEW", "IN_PROGRESS", "CLOSED" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "CreateChatRequest" : {
+        "type" : "object",
+        "properties" : {
+          "listingId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "otherUserId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "listingId", "otherUserId" ]
+      },
+      "ChatResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "listingId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "user1Id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "user2Id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "SendMessageRequest" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "string",
+            "description" : "Текст сообщения, которое увидит другой участник чата.",
+            "example" : "Здравствуйте! Во сколько можно заехать?",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "content" ]
+      },
+      "MessageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "example" : 31
+          },
+          "chatId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "example" : 17
+          },
+          "senderId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "example" : 8
+          },
+          "content" : {
+            "type" : "string",
+            "example" : "Здравствуйте! Во сколько можно заехать?"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "example" : "2026-12-05T12:15:00Z"
+          }
+        }
+      },
+      "UpdateRentRequest" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "enum" : [ "NEW", "IN_PROGRESS", "CLOSED" ]
+          },
+          "communicationMethod" : {
+            "type" : "string",
+            "enum" : [ "CHAT", "CALL" ]
+          }
+        }
+      },
+      "PageResponseRentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RentResponse"
+            }
+          },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableInfo"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "numberOfElements" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "empty" : {
+            "type" : "boolean"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortInfo"
+          }
+        }
+      },
+      "PageableInfo" : {
+        "type" : "object",
+        "properties" : {
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "paged" : {
+            "type" : "boolean"
+          },
+          "unpaged" : {
+            "type" : "boolean"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortInfo"
+          }
+        }
+      },
+      "SortInfo" : {
+        "type" : "object",
+        "properties" : {
+          "sorted" : {
+            "type" : "boolean"
+          },
+          "unsorted" : {
+            "type" : "boolean"
+          },
+          "empty" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "PageResponseChatResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ChatResponse"
+            }
+          },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableInfo"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "numberOfElements" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "empty" : {
+            "type" : "boolean"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortInfo"
+          }
+        }
+      },
+      "PageResponseMessageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MessageResponse"
+            }
+          },
+          "pageable" : {
+            "$ref" : "#/components/schemas/PageableInfo"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "numberOfElements" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "empty" : {
+            "type" : "boolean"
+          },
+          "sort" : {
+            "$ref" : "#/components/schemas/SortInfo"
+          }
+        }
+      }
+    },
+    "responses" : {
+      "BusinessError" : {
+        "description" : "Запрос нарушает правило операции.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "InvalidCredentials" : {
+        "description" : "Учётные данные или токен сессии недействительны.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Forbidden" : {
+        "description" : "Нужен действующий access token или у пользователя нет прав на действие. Если запрос остановлен до контроллера, тело ошибки может отсутствовать.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "NotFound" : {
+        "description" : "Запрошенный объект или связанная запись не найдены.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Conflict" : {
+        "description" : "Операция конфликтует с текущим состоянием объекта или существующей записью.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "ValidationError" : {
+        "description" : "Одно или несколько полей тела запроса не прошли проверку.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ValidationErrorResponse"
+            },
+            "examples" : {
+              "Незаполненное поле" : {
+                "value" : {
+                  "message" : "Validation failed",
+                  "code" : "VALIDATION_ERROR",
+                  "fieldErrors" : [ {
+                    "field" : "content",
+                    "message" : "must not be null"
+                  } ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "ProfileDependencyError" : {
+        "description" : "Не удалось получить данные профиля из зависимого сервиса.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "BearerAuth" : {
+        "type" : "http",
+        "description" : "Access token из ответа на вход или обновление сессии.",
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT"
+      }
+    }
+  }
+}

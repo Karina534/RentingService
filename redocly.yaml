@@ -1,0 +1,16 @@
+extends:
+  - spec
+
+rules:
+  operation-operationId: error
+  operation-summary: error
+
+apis:
+  listing:
+    root: docs/assets/openapi/listing.json
+  booking:
+    root: docs/assets/openapi/booking.json
+  communication:
+    root: docs/assets/openapi/communication.json
+  user:
+    root: docs/assets/openapi/user.json

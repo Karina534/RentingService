@@ -1,0 +1,673 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "Пользователи и авторизация",
+    "description" : "Регистрация, подтверждение email, JWT-сессии и профиль пользователя.",
+    "version" : "1.0.0"
+  },
+  "servers" : [ {
+    "url" : "/",
+    "description" : "Сервер, на котором открыт Swagger UI"
+  } ],
+  "security" : [ {
+    "BearerAuth" : [ ]
+  } ],
+  "tags" : [ {
+    "name" : "Auth",
+    "description" : "Авторизация и верификация пользователя"
+  }, {
+    "name" : "Users",
+    "description" : "Профиль и настройки текущего пользователя"
+  } ],
+  "paths" : {
+    "/api/v1/users/me/email/verify" : {
+      "post" : {
+        "tags" : [ "Users" ],
+        "summary" : "Повторная отправка email",
+        "description" : "Генерирует новый токен подтверждения и отправляет письмо",
+        "operationId" : "resendVerifyEmail",
+        "responses" : {
+          "204" : {
+            "description" : "Запрос принят. Письмо отправляется только для неподтверждённого адреса."
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/users/email/confirm" : {
+      "post" : {
+        "tags" : [ "Auth" ],
+        "summary" : "Подтверждение email",
+        "description" : "Подтверждает email по токену из письма",
+        "operationId" : "confirmEmail",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmailConfirmRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Адрес электронной почты подтверждён."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/ValidationError"
+          }
+        },
+        "security" : [ ]
+      }
+    },
+    "/api/v1/auth/register" : {
+      "post" : {
+        "tags" : [ "Auth" ],
+        "summary" : "Регистрация",
+        "description" : "Создаёт пользователя и отправляет email для подтверждения",
+        "operationId" : "register",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Пользователь зарегистрирован. Письмо поставлено в очередь.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RegisterResponse"
+                }
+              }
+            }
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/ValidationError"
+          }
+        },
+        "security" : [ ]
+      }
+    },
+    "/api/v1/auth/refresh" : {
+      "post" : {
+        "tags" : [ "Auth" ],
+        "summary" : "Обновление токенов",
+        "description" : "Проверяет refresh token и выдаёт новую пару access и refresh",
+        "operationId" : "refresh",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Выдана новая пара токенов. Прежний refresh token отозван.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokensResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/InvalidCredentials"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/ValidationError"
+          }
+        },
+        "security" : [ ]
+      }
+    },
+    "/api/v1/auth/logout" : {
+      "post" : {
+        "tags" : [ "Auth" ],
+        "summary" : "Выход",
+        "description" : "Отзывает refresh token текущей сессии",
+        "operationId" : "logout",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LogoutRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Сессия закрыта."
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login" : {
+      "post" : {
+        "tags" : [ "Auth" ],
+        "summary" : "Вход",
+        "description" : "Проверяет логин и пароль и выдаёт access и refresh токены",
+        "operationId" : "login",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Выдана пара access и refresh токенов.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokensResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/InvalidCredentials"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/ValidationError"
+          }
+        },
+        "security" : [ ]
+      }
+    },
+    "/api/v1/users/me" : {
+      "get" : {
+        "tags" : [ "Users" ],
+        "summary" : "Мой профиль",
+        "description" : "Возвращает данные текущего пользователя",
+        "operationId" : "getMe",
+        "responses" : {
+          "200" : {
+            "description" : "Данные текущего пользователя.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserMeResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        }
+      },
+      "patch" : {
+        "tags" : [ "Users" ],
+        "summary" : "Обновить профиль",
+        "description" : "Обновляет данные текущего пользователя",
+        "operationId" : "updateMe",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateMeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Обновлённые данные профиля.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserMeResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/profile" : {
+      "get" : {
+        "tags" : [ "Users" ],
+        "summary" : "Полный профиль",
+        "description" : "Возвращает профиль и историю объявлений, бронирований и заявок",
+        "operationId" : "getProfile",
+        "responses" : {
+          "200" : {
+            "description" : "Профиль с объявлениями, бронированиями и заявками.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserProfileResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "502" : {
+            "$ref" : "#/components/responses/ProfileDependencyError"
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "ErrorResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "details" : {
+            "type" : "object",
+            "additionalProperties" : true
+          }
+        }
+      },
+      "FieldErrorDto" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ValidationErrorResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "fieldErrors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FieldErrorDto"
+            }
+          }
+        }
+      },
+      "EmailConfirmRequest" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "token" ]
+      },
+      "RegisterRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "description" : "На этот адрес будет отправлен код подтверждения.",
+            "example" : "guest@example.test",
+            "minLength" : 1
+          },
+          "username" : {
+            "type" : "string",
+            "example" : "Гость",
+            "maxLength" : 50,
+            "minLength" : 3
+          },
+          "phone" : {
+            "type" : "string",
+            "example" : "+79990000123",
+            "minLength" : 1,
+            "pattern" : "^[+]?[0-9]+$"
+          },
+          "password" : {
+            "type" : "string",
+            "example" : "DemoPassword123",
+            "maxLength" : 2147483647,
+            "minLength" : 6
+          }
+        },
+        "required" : [ "email", "password", "phone", "username" ]
+      },
+      "RegisterResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "verified" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "RefreshRequest" : {
+        "type" : "object",
+        "properties" : {
+          "refreshToken" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "refreshToken" ]
+      },
+      "TokensResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accessToken" : {
+            "type" : "string",
+            "description" : "Токен для заголовка Authorization. В примере указан заполнитель.",
+            "example" : "example-access-token"
+          },
+          "refreshToken" : {
+            "type" : "string",
+            "description" : "Токен для обновления сессии.",
+            "example" : "example-refresh-token"
+          },
+          "tokenType" : {
+            "type" : "string",
+            "example" : "Bearer"
+          },
+          "accessExpiresIn" : {
+            "type" : "string",
+            "example" : "PT15M"
+          },
+          "refreshExpiresIn" : {
+            "type" : "string",
+            "example" : "P7D"
+          }
+        }
+      },
+      "LogoutRequest" : {
+        "type" : "object",
+        "properties" : {
+          "refreshToken" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "refreshToken" ]
+      },
+      "LoginRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "description" : "Адрес зарегистрированного пользователя.",
+            "example" : "guest@example.test",
+            "minLength" : 1
+          },
+          "password" : {
+            "type" : "string",
+            "description" : "Пароль тестовой учётной записи.",
+            "example" : "DemoPassword123",
+            "maxLength" : 2147483647,
+            "minLength" : 6
+          }
+        },
+        "required" : [ "email", "password" ]
+      },
+      "UpdateMeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "username" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 3
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "email"
+          },
+          "phone" : {
+            "type" : "string",
+            "pattern" : "^[+]?[0-9]+$"
+          },
+          "password" : {
+            "type" : "string",
+            "maxLength" : 2147483647,
+            "minLength" : 6
+          }
+        }
+      },
+      "UserMeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "verified" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "UserProfileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "verified" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ownedListings" : {
+            "type" : "array",
+            "items" : { }
+          },
+          "guestBookingHistory" : {
+            "type" : "array",
+            "items" : { }
+          },
+          "guestRentHistory" : {
+            "type" : "array",
+            "items" : { }
+          },
+          "ownerBookingHistory" : {
+            "type" : "array",
+            "items" : { }
+          },
+          "ownerRentHistory" : {
+            "type" : "array",
+            "items" : { }
+          }
+        }
+      }
+    },
+    "responses" : {
+      "BusinessError" : {
+        "description" : "Запрос нарушает правило операции.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "InvalidCredentials" : {
+        "description" : "Учётные данные или токен сессии недействительны.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Forbidden" : {
+        "description" : "Нужен действующий access token или у пользователя нет прав на действие. Если запрос остановлен до контроллера, тело ошибки может отсутствовать.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "NotFound" : {
+        "description" : "Запрошенный объект или связанная запись не найдены.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Conflict" : {
+        "description" : "Операция конфликтует с текущим состоянием объекта или существующей записью.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "ValidationError" : {
+        "description" : "Одно или несколько полей тела запроса не прошли проверку.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ValidationErrorResponse"
+            },
+            "examples" : {
+              "Незаполненное поле" : {
+                "value" : {
+                  "message" : "Validation failed",
+                  "code" : "VALIDATION_ERROR",
+                  "fieldErrors" : [ {
+                    "field" : "email",
+                    "message" : "must not be null"
+                  } ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "ProfileDependencyError" : {
+        "description" : "Не удалось получить данные профиля из зависимого сервиса.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "BearerAuth" : {
+        "type" : "http",
+        "description" : "Access token из ответа на вход или обновление сессии.",
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT"
+      }
+    }
+  }
+}
